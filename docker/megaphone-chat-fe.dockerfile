@@ -1,11 +1,11 @@
 # Deps stage - download dependencies
-FROM node:21.5 as deps
+FROM node:24 AS deps
 WORKDIR /app
 COPY react-vite-demo/package*.json /app/
 RUN npm ci
 
-# Build stage - Produce angular production bundle
-FROM node:21.5 as build
+# Build stage - Produce the React production bundle
+FROM node:24 AS build
 WORKDIR /app
 COPY --from=deps /app /app
 COPY react-vite-demo/. /app
