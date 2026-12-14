@@ -28,35 +28,44 @@ async function createRoomChannel(room) {
     throw failure;
 }
 
-test("chat reuses its channel and reaches the SDK through Nginx during the first poll", { timeout: 40000 }, async t => {
+test("concurrent joins both receive the chat message through Nginx during their first polls", { timeout: 40000 }, async t => {
     const room = "smoke";
-    const channel = await createRoomChannel(room);
-    assert.ok(channel.channelUuid);
+    const channels = await Promise.all([createRoomChannel(room), createRoomChannel(room)]);
+    const [sender, recipient] = channels;
+    assert.ok(sender.channelUuid);
+    assert.ok(recipient.channelUuid);
+    assert.notEqual(sender.channelUuid, recipient.channelUuid);
 
-    const reuse = await upstreamFetch(`${baseUrl}/room/${room}`, {
-        method: "POST",
-        headers: { "use-channel": channel.channelUuid },
-        signal: AbortSignal.timeout(5000),
-    });
-    assert.equal(reuse.status, 200);
-    assert.deepEqual(await reuse.json(), channel);
+    for (const channel of channels) {
+        const reuse = await upstreamFetch(`${baseUrl}/room/${room}`, {
+            method: "POST",
+            headers: { "use-channel": channel.channelUuid },
+            signal: AbortSignal.timeout(5000),
+        });
+        assert.equal(reuse.status, 200, "both concurrently registered channels can be reused");
+        assert.deepEqual(await reuse.json(), channel);
+    }
 
     const started = Promise.withResolvers();
-    let polls = 0;
+    const polls = new Map();
     t.mock.method(globalThis, "fetch", async (url, options) => {
         const response = await upstreamFetch(url, options);
-        polls += 1;
-        if (response.ok) started.resolve();
+        if (response.ok) {
+            polls.set(url, (polls.get(url) ?? 0) + 1);
+            if (polls.size === channels.length) started.resolve();
+        }
         return response;
     });
 
-    const poller = new MegaphonePoller(baseUrl, 16);
-    const stream = await poller.newUnboundedStream(async () => ({
-        channelAddress: { consumer: channel.channelUuid, producer: "" },
-        streamIds: ["new-message"],
-    }));
-    const received = firstValueFrom(stream.pipe(timeout(5000)));
-    const message = { sender: channel.channelUuid, message: "ciao, città" };
+    const received = channels.map(async channel => {
+        const poller = new MegaphonePoller(baseUrl, 16);
+        const stream = await poller.newUnboundedStream(async () => ({
+            channelAddress: { consumer: channel.channelUuid, producer: "" },
+            streamIds: ["new-message"],
+        }));
+        return firstValueFrom(stream.pipe(timeout(5000)));
+    });
+    const message = { sender: sender.channelUuid, message: "ciao, città" };
     const send = async () => {
         await started.promise;
         const response = await upstreamFetch(`${baseUrl}/send/${room}`, {
@@ -69,10 +78,14 @@ test("chat reuses its channel and reaches the SDK through Nginx during the first
         assert.equal((await response.json()).status, "ok");
     };
 
-    const [event] = await Promise.all([received, send()]);
-    assert.equal(event.sid, "new-message");
-    assert.equal(event.body.room, room);
-    assert.equal(event.body.sender, message.sender);
-    assert.equal(event.body.message, message.message);
-    assert.equal(polls, 1);
+    const [events] = await Promise.all([Promise.all(received), send()]);
+    for (const event of events) {
+        assert.equal(event.sid, "new-message");
+        assert.equal(event.body.room, room);
+        assert.equal(event.body.sender, message.sender);
+        assert.equal(event.body.message, message.message);
+    }
+    for (const channel of channels) {
+        assert.equal(polls.get(`${baseUrl}/read/${channel.channelUuid}`), 1);
+    }
 });

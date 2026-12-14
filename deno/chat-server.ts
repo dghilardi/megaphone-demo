@@ -48,9 +48,8 @@ async function createChannel(): Promise<{ consumerAddress: string, producerAddre
 router.post('/room/:room', async (ctx) => {
   const room = ctx.params.room;
   const requestedChannel = ctx.request.headers.get('use-channel');
-  const subscriptions = rooms.get(room) ?? [];
   if (requestedChannel) {
-    const existing = subscriptions.find(channel => channel.consumerAddress === requestedChannel);
+    const existing = rooms.get(room)?.find(channel => channel.consumerAddress === requestedChannel);
     if (!existing) {
       ctx.response.status = 404;
       ctx.response.body = { status: 'NOT_FOUND' };
@@ -63,6 +62,7 @@ router.post('/room/:room', async (ctx) => {
   const { consumerAddress, producerAddress } = await createChannel();
   const agentName = consumerAddress.split('.')[0];
   const channel = { producerAddress, consumerAddress, agentName };
+  const subscriptions = rooms.get(room) ?? [];
   subscriptions.push(channel);
   rooms.set(room, subscriptions);
   ctx.response.body = { channelUuid: consumerAddress, agentName };
