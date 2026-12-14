@@ -1,18 +1,19 @@
-version: '3.4'
-
 services:
   megaphone:
-    image: dghila/megaphone:0.10.1
+    image: ${MEGAPHONE_IMAGE:-dghila/megaphone:0.11.3}
     deploy:
       replicas: 1
     init: true
     healthcheck:
-      test: "echo"
+      test: ["CMD-SHELL", "test -S /run/megaphone.sock"]
       interval: 1s
+      timeout: 1s
+      retries: 20
     environment:
       - RUST_LOG=debug
       - megaphone_agent=dockerized
       - megaphone_agent_warmup_secs=0
+      - megaphone_allow_consumer_write=false
     ports:
      - "3000:3000"
   
