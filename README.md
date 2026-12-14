@@ -1,10 +1,11 @@
 # Megaphone demo
 
-Demo chat project using megaphone channels to subscribe for new messages.
+Demo chat project using [Megaphone](https://github.com/dghilardi/megaphone) channels to subscribe for new messages.
+It follows the [integration pattern](https://dghilardi.github.io/megaphone-website/docs/#integration) described in the documentation.
 
 ## Usage
 
-Just build and start containers from dockek compose:
+Build and start the containers with Docker Compose:
 
 ```sh
 cd docker
@@ -13,6 +14,7 @@ docker-compose up
 ```
 
 The frontend is exposed at port 3080, so just go to http://localhost:3080 and have fun :)
+
 ## Streaming smoke test
 
 With Node.js 24 and Docker Compose 2.24.4 or newer, run from the repository root:
