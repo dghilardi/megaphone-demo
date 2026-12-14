@@ -13,7 +13,7 @@ COPY react-vite-demo/. /app
 RUN npm run build
 
 # Dist stage - assemble built app with nginx server (PROD)
-FROM nginx:1.25 as dist
+FROM nginx:1.25 AS dist
 COPY --from=build /app/dist/ /bin/www
 COPY docker/nginx/nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80

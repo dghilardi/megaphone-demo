@@ -5,6 +5,7 @@ import { Application, Router } from 'https://deno.land/x/oak@v12.6.1/mod.ts';
 interface ChannelParams {
   agentName: string,
   producerAddress: string,
+  consumerAddress: string,
 }
 
 interface ChanCreateRes {
@@ -27,7 +28,7 @@ const megaphoneAgentUrlTemplate = Deno.env.get("MEGAPHONE_AGENT_URL") || 'http:/
 const port = 3040;
 const app = new Application();
 
-const rooms: Record<string, ChannelParams[]> = {};
+const rooms = new Map<string, ChannelParams[]>();
 
 const router = new Router();
 
@@ -45,24 +46,30 @@ async function createChannel(): Promise<{ consumerAddress: string, producerAddre
 }
 
 router.post('/room/:room', async (ctx) => {
-  const { consumerAddress, producerAddress } = ctx.request.headers.get('use-channel') || await createChannel();
-  const agentName = consumerAddress.split('.')[0];
-
-  const subscriptions = rooms[ctx.params.room];
-  if (subscriptions) {
-    rooms[ctx.params.room] = [...subscriptions, { producerAddress, agentName }];
-  } else {
-    rooms[ctx.params.room] = [{ producerAddress, agentName }];
+  const room = ctx.params.room;
+  const requestedChannel = ctx.request.headers.get('use-channel');
+  if (requestedChannel) {
+    const existing = rooms.get(room)?.find(channel => channel.consumerAddress === requestedChannel);
+    if (!existing) {
+      ctx.response.status = 404;
+      ctx.response.body = { status: 'NOT_FOUND' };
+      return;
+    }
+    ctx.response.body = { channelUuid: existing.consumerAddress, agentName: existing.agentName };
+    return;
   }
 
-  ctx.response.body = JSON.stringify({
-    channelUuid: consumerAddress,
-    agentName
-  });
+  const { consumerAddress, producerAddress } = await createChannel();
+  const agentName = consumerAddress.split('.')[0];
+  const channel = { producerAddress, consumerAddress, agentName };
+  const subscriptions = rooms.get(room) ?? [];
+  subscriptions.push(channel);
+  rooms.set(room, subscriptions);
+  ctx.response.body = { channelUuid: consumerAddress, agentName };
 });
 
 router.post('/send/:room', async (ctx) => {
-  const subscriptions = rooms[ctx.params.room];
+  const subscriptions = rooms.get(ctx.params.room);
   if (!subscriptions) {
     ctx.response.body = JSON.stringify({ status: 'NOT_FOUND' });
     return;
@@ -108,9 +115,8 @@ router.post('/send/:room', async (ctx) => {
     ;
 
   await Promise.all(promises);
-  for (const room of Object.keys(rooms)) {
-    rooms[room] = rooms[room]
-      .filter(c => !unavailableChannels.includes(c.producerAddress));
+  for (const [room, channels] of rooms) {
+    rooms.set(room, channels.filter(c => !unavailableChannels.includes(c.producerAddress)));
   }
 
   ctx.response.body = JSON.stringify({ status: 'ok' });
