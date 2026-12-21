@@ -1,6 +1,6 @@
 services:
   megaphone:
-    image: ${MEGAPHONE_IMAGE:-dghila/megaphone:0.11.3}
+    image: ${MEGAPHONE_IMAGE:-dghila/megaphone:0.11.4}
     deploy:
       replicas: 1
     init: true
