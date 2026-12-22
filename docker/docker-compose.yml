@@ -1,6 +1,6 @@
 services:
   megaphone:
-    image: ${MEGAPHONE_IMAGE:-dghila/megaphone:0.11.4}
+    image: ${MEGAPHONE_IMAGE:-dghila/megaphone:0.11.5}
     deploy:
       replicas: 1
     init: true
@@ -22,6 +22,14 @@ services:
       context: ..
       dockerfile: docker/megaphone-chat-be.dockerfile
     image: megaphone-chat:latest
+    depends_on:
+      megaphone:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/3040"]
+      interval: 1s
+      timeout: 1s
+      retries: 20
     ports:
       - "3040:3040"
     environment:
@@ -33,5 +41,10 @@ services:
       context: ..
       dockerfile: docker/megaphone-chat-fe.dockerfile
     image: megaphone-chat-fe:latest
+    depends_on:
+      megaphone:
+        condition: service_healthy
+      chat:
+        condition: service_healthy
     ports:
       - "3080:80"

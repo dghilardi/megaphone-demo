@@ -33,6 +33,8 @@ test("concurrent joins both receive the chat message through Nginx during their 
     const channels = await Promise.all([createRoomChannel(room), createRoomChannel(room)]);
     const [sender, recipient] = channels;
     assert.ok(sender.channelUuid);
+    assert.ok(sender.participantId);
+    assert.notEqual(sender.participantId, recipient.participantId);
     assert.ok(recipient.channelUuid);
     assert.notEqual(sender.channelUuid, recipient.channelUuid);
 
@@ -45,6 +47,22 @@ test("concurrent joins both receive the chat message through Nginx during their 
         assert.equal(reuse.status, 200, "both concurrently registered channels can be reused");
         assert.deepEqual(await reuse.json(), channel);
     }
+
+    const stranger = await upstreamFetch(`${baseUrl}/send/${room}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sender: "unknown", message: "lost" }),
+        signal: AbortSignal.timeout(5000),
+    });
+    assert.equal(stranger.status, 404, "a sender that has not joined is told to join again");
+
+    const invalid = await upstreamFetch(`${baseUrl}/send/${room}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sender: sender.channelUuid, message: {} }),
+        signal: AbortSignal.timeout(5000),
+    });
+    assert.equal(invalid.status, 400, "malformed messages must not reach the UI");
 
     const started = Promise.withResolvers();
     const polls = new Map();
@@ -82,7 +100,8 @@ test("concurrent joins both receive the chat message through Nginx during their 
     for (const event of events) {
         assert.equal(event.sid, "new-message");
         assert.equal(event.body.room, room);
-        assert.equal(event.body.sender, message.sender);
+        assert.equal(event.body.sender, sender.participantId);
+        assert.notEqual(event.body.sender, sender.channelUuid);
         assert.equal(event.body.message, message.message);
     }
     for (const channel of channels) {

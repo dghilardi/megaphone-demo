@@ -29,6 +29,8 @@ cleanup() {
     "${compose[@]}" logs --tail 50 >&2 || true
   fi
   "${compose[@]}" down --volumes --rmi local || true
+  # Compose keeps explicitly tagged images even with --rmi local.
+  docker image rm "$project-chat" "$project-frontend" >/dev/null 2>&1 || true
   rm -r -- "$scratch"
   exit "$result"
 }

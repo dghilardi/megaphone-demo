@@ -1,0 +1,24 @@
+{
+  "version": "5",
+  "specifiers": {
+    "npm:megaphone-client@0.11.2": "0.11.2",
+    "npm:rxjs@7.8.1": "7.8.1"
+  },
+  "npm": {
+    "megaphone-client@0.11.2": {
+      "integrity": "sha512-hg5DUjBPDfcTzvJiJVFS4NQ105bKldtOH/HxS5WSnFASFKn59OR+tRG0rIlFBd8VojuQvRzXM+wgPccALaB18Q==",
+      "dependencies": [
+        "rxjs"
+      ]
+    },
+    "rxjs@7.8.1": {
+      "integrity": "sha512-AA3TVj+0A2iuIoQkWEK/tqFjBq2j+6PO6Y0zJcvzLAFhEFIO3HL0vls9hWLncZbAAbK0mar7oZ4V079I/qPMxg==",
+      "dependencies": [
+        "tslib"
+      ]
+    },
+    "tslib@2.9.1": {
+      "integrity": "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="
+    }
+  }
+}

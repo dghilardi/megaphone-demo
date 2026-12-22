@@ -1,22 +1,22 @@
 #! /usr/bin/env -S deno run --allow-net
 
-import { MegaphonePoller } from 'npm:megaphone-client@0.10.2';
+import { MegaphonePoller } from "npm:megaphone-client@0.11.2";
 import { firstValueFrom } from "npm:rxjs@7.8.1";
 
-const poller = new MegaphonePoller('http://localhost:3000', 100);
-const o = await poller.newUnboundedStream<{ message: string, sender: string }>(async channel => {
-    let res = await fetch("http://localhost:3040/room/test", {
-        method: "POST",
-        headers: {
-            ...(channel ? { 'use-channel': channel } : {}),
-        },
-    }).then(res => res.json());
+// Use the same Nginx endpoint as the React app.
+const base = new URL(Deno.args[0] ?? "http://127.0.0.1:3080").origin;
+const poller = new MegaphonePoller(base, 100);
+const stream = await poller.newUnboundedStream<{ message: string }>(async () => {
+    const response = await fetch(`${base}/room/test`, { method: "POST" });
+    if (!response.ok) throw new Error(`Could not join chat: HTTP ${response.status}`);
+    const { channelUuid } = await response.json();
 
     return {
-        channelAddress: { consumer: res.channelUuid, producer: '' },
-        streamIds: ['new-message'],
-    }
+        channelAddress: { consumer: channelUuid, producer: "" },
+        streamIds: ["new-message"],
+    };
 });
 
-const chunk = await firstValueFrom(o);
+console.log("Joined #test. Waiting for the next message…");
+const chunk = await firstValueFrom(stream);
 console.log(chunk.body.message);
